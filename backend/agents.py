@@ -20,6 +20,16 @@ GEMINI_API_KEY = (
 )
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
 
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_MODELS = [
+    m.strip()
+    for m in os.getenv(
+        "OPENROUTER_MODELS",
+        "meta-llama/llama-3.3-70b-instruct:free,qwen/qwen-2.5-72b-instruct:free,mistralai/mistral-small-3.1-24b-instruct:free",
+    ).split(",")
+    if m.strip()
+]
+
 STRICT_GROUNDING = (
     " STRICT RULES: "
     "1) Base your answer strictly on the provided Web Research Context. Do NOT invent facts, stats, dates, or URLs. "
@@ -66,7 +76,7 @@ def fetch_web_sources(query: str, max_results: int = 5) -> List[Dict[str, str]]:
             results = list(ddgs.text(clean_q, max_results=max_results))
         for r in results:
             url = (r.get("href") or r.get("url") or "").strip()
-           
+            # Sirf valid http/https URLs allow karo (relative /go/v1/... skip)
             if not url or not url.startswith(("http://", "https://")) or url in seen_urls:
                 continue
             seen_urls.add(url)
@@ -103,7 +113,56 @@ def fetch_youtube_link(query: str) -> str:
     return search_url
 
 
-def call_llm(
+def _call_openrouter(
+    system_prompt: str,
+    user_prompt: str,
+    max_tokens: int = 1800,
+    temperature: float = 0.15,
+) -> str:
+    api_key = os.getenv("OPENROUTER_API_KEY", "").strip() or OPENROUTER_API_KEY
+    if not api_key:
+        return ""
+
+    url = "https://openrouter.ai/api/v1/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": os.getenv(
+            "FRONTEND_URL", "https://research-mind-zeta.vercel.app"
+        ),
+        "X-Title": "ResearchMind",
+    }
+
+    for model in OPENROUTER_MODELS:
+        payload = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=(15, 90))
+            if resp.status_code == 200:
+                data = resp.json()
+                choices = data.get("choices", [])
+                if choices:
+                    text = (choices[0].get("message", {}).get("content") or "").strip()
+                    if text:
+                        return text
+            else:
+                print(
+                    f"[openrouter error] model={model} status={resp.status_code} body={resp.text[:200]}"
+                )
+        except Exception as e:
+            print(f"[openrouter exception] model={model} error={e}")
+
+    return ""
+
+
+def _call_gemini(
     system_prompt: str,
     user_prompt: str,
     max_tokens: int = 1800,
@@ -152,6 +211,21 @@ def call_llm(
             time.sleep(1.5)
 
     return ""
+
+
+def call_llm(
+    system_prompt: str,
+    user_prompt: str,
+    max_tokens: int = 1800,
+    temperature: float = 0.15,
+) -> str:
+    # 1) Try OpenRouter (:free models) first if key is configured
+    text = _call_openrouter(system_prompt, user_prompt, max_tokens, temperature)
+    if text:
+        return text
+
+    # 2) Fallback to Gemini API
+    return _call_gemini(system_prompt, user_prompt, max_tokens, temperature)
 
 
 def plan_sub_queries(query: str, mode: str) -> List[str]:
@@ -251,7 +325,7 @@ def _linkify_citations(report: str, sources: List[Dict[str, str]]) -> str:
                 return f"[{idx}]({url})"
         return match.group(0)
 
-    
+    # Already-linked [1](...) ya nested [[1]] ko double-wrap hone se roko
     return re.sub(r"(?<!\[)\[(\d+)\](?!\()", replace_match, report)
 
 
@@ -294,7 +368,7 @@ def run_research(
                 seen_urls.add(url)
                 all_web_sources.append(src)
 
-    # Cap total context sources so Gemini stays fast & doesn't time out
+    # Cap total context sources so LLM stays fast & doesn't time out
     all_web_sources = all_web_sources[:10]
 
     status("Finding a relevant YouTube video...")
@@ -324,7 +398,7 @@ def run_research(
     # Convert [1], [2] citations into clickable Markdown links
     report = _linkify_citations(report, all_web_sources)
 
-   
+    # UI ko clean rakhne ke liye total sirf 2 verified cards: 1 Web Source + 1 YouTube Video
     display_sources = all_web_sources[:1]
     if yt_url:
         display_sources.append(
