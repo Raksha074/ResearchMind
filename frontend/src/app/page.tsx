@@ -32,6 +32,7 @@ const MODE_OPTIONS: { id: ResearchMode; label: string }[] = [
 
 export default function HomePage() {
     const [sidebarOpen, setSidebarOpen] = useState(true);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     const [sessionId, setSessionId] = useState<string | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -92,11 +93,13 @@ export default function HomePage() {
         setQuery("");
         setError("");
         clearAttachedFile();
+        setMobileMenuOpen(false);
     }
 
     async function openHistorySession(id: string) {
         stopAudio();
         setError("");
+        setMobileMenuOpen(false);
         try {
             const res = await fetch(`${API_BASE}/api/history/${id}`);
             if (!res.ok) return;
@@ -177,7 +180,9 @@ export default function HomePage() {
         stopAudio();
         setLoading(true);
         setError("");
-        setStatusMsg(`Starting ${MODE_OPTIONS.find((m) => m.id === activeMode)?.label || activeMode}...`);
+        setStatusMsg(
+            `Starting ${MODE_OPTIONS.find((m) => m.id === activeMode)?.label || activeMode}...`
+        );
 
         try {
             const data = await runResearchStream(
@@ -392,12 +397,12 @@ export default function HomePage() {
                 }}
             />
 
-            {/* Two Floating Corner Stars */}
+            {/* Two Floating Corner Stars (hidden on very small phones to reduce clutter) */}
             <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
-                className="pointer-events-none fixed top-12 right-12 z-0 h-28 w-28 text-zinc-700/40 animate-pulse"
+                className="pointer-events-none fixed top-12 right-12 z-0 hidden sm:block h-28 w-28 text-zinc-700/40 animate-pulse"
             >
                 <path
                     d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z"
@@ -409,7 +414,7 @@ export default function HomePage() {
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
-                className="pointer-events-none fixed bottom-16 right-28 z-0 h-16 w-16 text-cyan-400/20 animate-bounce"
+                className="pointer-events-none fixed bottom-16 right-28 z-0 hidden sm:block h-16 w-16 text-cyan-400/20 animate-bounce"
                 style={{ animationDuration: "4s" }}
             >
                 <path
@@ -429,13 +434,21 @@ export default function HomePage() {
                 className="pointer-events-none fixed bottom-10 left-10 z-0 h-64 w-64 rounded-full bg-purple-500/10 blur-3xl"
             />
 
-            {/* Sidebar (Sticky Top, Scrollable History) */}
+            {/* Mobile Drawer Backdrop */}
+            {mobileMenuOpen && (
+                <div
+                    className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden"
+                    onClick={() => setMobileMenuOpen(false)}
+                />
+            )}
+
+            {/* Sidebar: Slide-over drawer on mobile, sticky on md+ */}
             <aside
-                className={`sticky top-0 z-20 flex h-screen shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950/85 backdrop-blur-xl transition-all duration-200 ${sidebarOpen ? "w-64 p-4" : "w-16 p-2"
-                    }`}
+                className={`fixed inset-y-0 left-0 z-40 flex h-screen shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950/95 backdrop-blur-xl transition-transform duration-200 md:sticky md:top-0 md:z-20 md:translate-x-0 md:bg-zinc-950/85 ${mobileMenuOpen ? "translate-x-0 w-72 p-4" : "-translate-x-full w-72 p-4"
+                    } ${sidebarOpen ? "md:w-64 md:p-4" : "md:w-16 md:p-2"}`}
             >
                 <div className="mb-5 flex items-center justify-between gap-2">
-                    {sidebarOpen && (
+                    {(sidebarOpen || mobileMenuOpen) && (
                         <div className="flex items-center gap-2">
                             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-500/15 text-sm text-cyan-300">
                                 ✦
@@ -445,13 +458,23 @@ export default function HomePage() {
                             </span>
                         </div>
                     )}
+                    {/* Desktop collapse toggle */}
                     <button
                         type="button"
                         onClick={() => setSidebarOpen((v) => !v)}
-                        className="rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-400 hover:border-zinc-600 hover:text-white transition"
+                        className="hidden md:inline-flex rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-400 hover:border-zinc-600 hover:text-white transition"
                         title="Toggle sidebar"
                     >
                         {sidebarOpen ? "←" : "→"}
+                    </button>
+                    {/* Mobile close button */}
+                    <button
+                        type="button"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="inline-flex md:hidden rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 hover:text-white"
+                        title="Close menu"
+                    >
+                        ✕
                     </button>
                 </div>
 
@@ -462,17 +485,17 @@ export default function HomePage() {
                     className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-500/20 transition"
                 >
                     <span>+</span>
-                    {sidebarOpen && <span>New Chat</span>}
+                    {(sidebarOpen || mobileMenuOpen) && <span>New Chat</span>}
                 </button>
 
                 {/* Active Workspace Label */}
                 <div className="flex w-full items-center gap-2.5 rounded-xl bg-white px-3 py-2 text-sm font-medium text-black">
                     <span>✦</span>
-                    {sidebarOpen && <span>Deep Research</span>}
+                    {(sidebarOpen || mobileMenuOpen) && <span>Deep Research</span>}
                 </div>
 
-                {/* Recent History with Delete & Clear All */}
-                {sidebarOpen && (
+                {/* Recent History */}
+                {(sidebarOpen || mobileMenuOpen) && (
                     <div className="mt-6 flex min-h-0 flex-1 flex-col border-t border-zinc-800/80 pt-4">
                         <div className="mb-2 flex shrink-0 items-center justify-between px-1">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -495,9 +518,9 @@ export default function HomePage() {
                                     <div
                                         key={item.id}
                                         onClick={() => openHistorySession(item.id)}
-                                        className={`group flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition ${isActive
-                                            ? "bg-zinc-800 text-white"
-                                            : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                                        className={`group flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 md:py-1.5 text-xs transition ${isActive
+                                                ? "bg-zinc-800 text-white"
+                                                : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
                                             }`}
                                     >
                                         <span className="truncate">{item.title}</span>
@@ -505,7 +528,7 @@ export default function HomePage() {
                                             type="button"
                                             onClick={(e) => deleteHistoryItem(e, item.id)}
                                             title="Delete chat"
-                                            className="shrink-0 rounded px-1 text-zinc-500 opacity-0 hover:bg-red-500/20 hover:text-red-400 group-hover:opacity-100 transition"
+                                            className="shrink-0 rounded px-1 text-zinc-500 opacity-100 md:opacity-0 hover:bg-red-500/20 hover:text-red-400 md:group-hover:opacity-100 transition"
                                         >
                                             ×
                                         </button>
@@ -518,15 +541,40 @@ export default function HomePage() {
             </aside>
 
             {/* Main Content */}
-            <main className="relative z-10 flex min-h-screen flex-1 flex-col px-4 sm:px-8 py-6">
+            <main className="relative z-10 flex min-h-screen flex-1 flex-col w-full">
+                {/* Mobile Top Bar */}
+                <header className="sticky top-0 z-20 flex items-center justify-between border-b border-zinc-800/80 bg-zinc-950/90 px-4 py-3 backdrop-blur-md md:hidden">
+                    <button
+                        type="button"
+                        onClick={() => setMobileMenuOpen(true)}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200"
+                        aria-label="Open menu"
+                    >
+                        ☰
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                        <span className="text-cyan-300 text-sm">✦</span>
+                        <span className="text-sm font-semibold tracking-tight text-white">
+                            Research<span className="text-slate-400">Mind</span>
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={startNewChat}
+                        className="inline-flex h-9 items-center justify-center rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 text-xs font-medium text-cyan-200"
+                    >
+                        + New
+                    </button>
+                </header>
+
                 <div
-                    className={`mx-auto flex w-full max-w-4xl flex-1 flex-col ${isEmptyState ? "justify-center pb-16" : "justify-between"
+                    className={`mx-auto flex w-full max-w-4xl flex-1 flex-col px-3 sm:px-6 md:px-8 py-4 sm:py-6 ${isEmptyState ? "justify-center pb-12 sm:pb-16" : "justify-between"
                         }`}
                 >
                     {/* Header (centered in empty state) */}
                     {isEmptyState && (
-                        <div className="mb-6 text-center">
-                            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white">
+                        <div className="mb-6 text-center px-2">
+                            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">
                                 ✦ Research<span className="text-slate-400">Mind</span>
                             </h1>
                             <p className="mt-2 text-xs sm:text-sm text-zinc-400">
@@ -541,13 +589,13 @@ export default function HomePage() {
                             {messages.map((msg) =>
                                 msg.role === "user" ? (
                                     <div key={msg.id} className="flex justify-end">
-                                        <div className="max-w-2xl rounded-2xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm sm:text-base text-white">
+                                        <div className="max-w-[85%] sm:max-w-2xl rounded-2xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm sm:text-base text-white break-words">
                                             {msg.queryText}
                                         </div>
                                     </div>
                                 ) : (
                                     <div key={msg.id} className="space-y-2">
-                                        <div className="flex items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
                                             <span className="rounded-md border border-zinc-800 bg-zinc-900/80 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300">
                                                 {MODE_OPTIONS.find((m) => m.id === msg.queryType)?.label || "Quick Brief"}
                                             </span>
@@ -598,11 +646,17 @@ export default function HomePage() {
                         </div>
                     )}
 
-                    {/* Input Area */}
-                    <div className={isEmptyState ? "" : "sticky bottom-0 bg-black/80 pt-3 backdrop-blur-md"}>
+                    {/* Input Area (2-row responsive on mobile, 1-row on sm+) */}
+                    <div
+                        className={
+                            isEmptyState
+                                ? ""
+                                : "sticky bottom-0 bg-black/85 pb-2 pt-3 backdrop-blur-md"
+                        }
+                    >
                         {attachedFileName && (
                             <div className="mb-2 inline-flex w-fit items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs text-cyan-300">
-                                <span>📎 {attachedFileName}</span>
+                                <span className="truncate max-w-[200px]">📎 {attachedFileName}</span>
                                 <button
                                     type="button"
                                     onClick={clearAttachedFile}
@@ -615,7 +669,7 @@ export default function HomePage() {
 
                         <form
                             onSubmit={handleSubmit}
-                            className="flex items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/90 p-2 shadow-2xl backdrop-blur-md"
+                            className="flex flex-col gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/95 p-2 shadow-2xl backdrop-blur-md sm:flex-row sm:items-center"
                         >
                             <input
                                 ref={fileInputRef}
@@ -624,77 +678,90 @@ export default function HomePage() {
                                 onChange={handleFileChange}
                                 className="hidden"
                             />
-                            <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                title="Upload file"
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-lg text-zinc-300 hover:border-zinc-600 hover:text-white transition"
-                            >
-                                +
-                            </button>
 
-                            <select
-                                value={mode}
-                                onChange={(e) => setMode(e.target.value as ResearchMode)}
-                                title="Choose AI Agent"
-                                className="h-10 shrink-0 rounded-xl border border-zinc-800 bg-zinc-900 px-3 text-xs sm:text-sm font-medium text-zinc-200 hover:border-zinc-600 focus:border-cyan-500 focus:outline-none cursor-pointer"
-                            >
-                                {MODE_OPTIONS.map((opt) => (
-                                    <option key={opt.id} value={opt.id} className="bg-zinc-950 text-white">
-                                        {opt.label}
-                                    </option>
-                                ))}
-                            </select>
-
+                            {/* Text Input */}
                             <input
                                 type="text"
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
                                 placeholder={
                                     isEmptyState
-                                        ? "Ask anything — e.g. FastAPI vs Django, RAG architecture..."
+                                        ? "Ask anything — FastAPI vs Django, RAG..."
                                         : "Ask a follow-up in this chat..."
                                 }
-                                className="flex-1 bg-transparent px-2 py-2.5 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none"
+                                className="w-full sm:flex-1 sm:order-3 bg-transparent px-2.5 py-2 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none"
                             />
 
-                            <button
-                                type="button"
-                                onClick={toggleMic}
-                                title={listening ? "Stop listening" : "Voice input"}
-                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${listening
-                                    ? "border-red-500/70 bg-red-500/20 text-red-400 animate-pulse"
-                                    : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-white"
-                                    }`}
-                            >
-                                {listening ? (
-                                    <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-                                        <rect x="6" y="6" width="12" height="12" rx="2" />
-                                    </svg>
-                                ) : (
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        className="h-4 w-4"
+                            {/* Controls Row */}
+                            <div className="flex items-center justify-between gap-2 sm:contents">
+                                <div className="flex items-center gap-2 sm:contents">
+                                    <button
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        title="Upload file"
+                                        className="flex h-9 w-9 sm:h-10 sm:w-10 sm:order-1 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-lg text-zinc-300 hover:border-zinc-600 hover:text-white transition"
                                     >
-                                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                                        <line x1="12" x2="12" y1="19" y2="22" />
-                                    </svg>
-                                )}
-                            </button>
+                                        +
+                                    </button>
 
-                            <button
-                                type="submit"
-                                disabled={loading || (!query.trim() && !attachedText)}
-                                className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black hover:bg-zinc-200 disabled:opacity-50 transition"
-                            >
-                                {loading ? "Thinking..." : isEmptyState ? "Generate Brief →" : "Send →"}
-                            </button>
+                                    <select
+                                        value={mode}
+                                        onChange={(e) => setMode(e.target.value as ResearchMode)}
+                                        title="Choose AI Agent"
+                                        className="h-9 sm:h-10 sm:order-2 shrink-0 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 sm:px-3 text-xs sm:text-sm font-medium text-zinc-200 hover:border-zinc-600 focus:border-cyan-500 focus:outline-none cursor-pointer"
+                                    >
+                                        {MODE_OPTIONS.map((opt) => (
+                                            <option
+                                                key={opt.id}
+                                                value={opt.id}
+                                                className="bg-zinc-950 text-white"
+                                            >
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className="flex items-center gap-2 sm:contents">
+                                    <button
+                                        type="button"
+                                        onClick={toggleMic}
+                                        title={listening ? "Stop listening" : "Voice input"}
+                                        className={`flex h-9 w-9 sm:h-10 sm:w-10 sm:order-4 shrink-0 items-center justify-center rounded-xl border transition ${listening
+                                                ? "border-red-500/70 bg-red-500/20 text-red-400 animate-pulse"
+                                                : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-white"
+                                            }`}
+                                    >
+                                        {listening ? (
+                                            <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                                                <rect x="6" y="6" width="12" height="12" rx="2" />
+                                            </svg>
+                                        ) : (
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                className="h-4 w-4"
+                                            >
+                                                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                                                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                                                <line x1="12" x2="12" y1="19" y2="22" />
+                                            </svg>
+                                        )}
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        disabled={loading || (!query.trim() && !attachedText)}
+                                        className="sm:order-5 rounded-xl bg-white px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-black hover:bg-zinc-200 disabled:opacity-50 transition whitespace-nowrap"
+                                    >
+                                        {loading ? "Thinking..." : isEmptyState ? "Generate →" : "Send →"}
+                                    </button>
+                                </div>
+                            </div>
                         </form>
                     </div>
                 </div>
