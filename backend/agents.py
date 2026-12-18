@@ -66,7 +66,7 @@ def fetch_web_sources(query: str, max_results: int = 5) -> List[Dict[str, str]]:
             results = list(ddgs.text(clean_q, max_results=max_results))
         for r in results:
             url = (r.get("href") or r.get("url") or "").strip()
-            # Sirf valid http/https URLs allow karo (relative /go/v1/... skip)
+           
             if not url or not url.startswith(("http://", "https://")) or url in seen_urls:
                 continue
             seen_urls.add(url)
@@ -233,7 +233,7 @@ def _fallback_report(query: str, sources: List[Dict[str, str]]) -> str:
     body = "\n".join(bullets) if bullets else "- No web snippets were available right now."
     return (
         f"## {clean_q}\n\n"
-        "*(AI model abhi slow hai — neeche verified sources se short summary hai)*\n\n"
+        "*(AI model is currently slow or rate-limited — showing a short summary from verified sources below.)*\n\n"
         f"{body}"
     )
 
@@ -251,7 +251,7 @@ def _linkify_citations(report: str, sources: List[Dict[str, str]]) -> str:
                 return f"[{idx}]({url})"
         return match.group(0)
 
-    # Already-linked [1](...) ya nested [[1]] ko double-wrap hone se roko
+    
     return re.sub(r"(?<!\[)\[(\d+)\](?!\()", replace_match, report)
 
 
@@ -324,7 +324,7 @@ def run_research(
     # Convert [1], [2] citations into clickable Markdown links
     report = _linkify_citations(report, all_web_sources)
 
-    # UI ko clean rakhne ke liye total sirf 2 verified cards: 1 Web Source + 1 YouTube Video
+   
     display_sources = all_web_sources[:1]
     if yt_url:
         display_sources.append(
