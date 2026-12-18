@@ -16,16 +16,101 @@ const FOLLOW_UP_SUGGESTIONS = [
     "How do beginners get started?",
 ];
 
-function renderInlineBold(text: string): React.ReactNode[] {
-    const parts = text.split(/(\*\*.*?\*\*)/g);
+function renderInline(
+    text: string,
+    sources: SourceLink[] = []
+): React.ReactNode[] {
+    // Matches: **bold**, [[1]](url), [label](url), or bare [1]
+    const tokenRegex = /(\*\*.*?\*\*|\[\[\d+\]\]\([^)]+\)|\[[^\]]+\]\([^)]+\))/g;
+    const parts = text.split(tokenRegex);
+
     return parts.map((part, idx) => {
+        if (!part) return null;
+
+        // Bold text: **text**
         if (part.startsWith("**") && part.endsWith("**")) {
             return (
                 <strong key={idx} className="font-semibold text-white">
-                    {part.slice(2, -2)}
+                    {renderInline(part.slice(2, -2), sources)}
                 </strong>
             );
         }
+
+        // Nested citation link: [[1]](url)
+        const nestedMatch = part.match(/^\[\[(\d+)\]\]\(([^)]+)\)$/);
+        if (nestedMatch) {
+            const num = parseInt(nestedMatch[1], 10);
+            const rawUrl = nestedMatch[2].trim();
+            const fallbackUrl = sources[num - 1]?.url;
+            const href = rawUrl.startsWith("http")
+                ? rawUrl
+                : fallbackUrl && fallbackUrl.startsWith("http")
+                    ? fallbackUrl
+                    : null;
+
+            if (href) {
+                return (
+                    <a
+                        key={idx}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mx-0.5 inline-flex items-center rounded bg-cyan-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/30 hover:text-cyan-200 transition align-baseline"
+                        title={sources[num - 1]?.title || href}
+                    >
+                        [{num}]
+                    </a>
+                );
+            }
+            return (
+                <span
+                    key={idx}
+                    className="mx-0.5 inline-flex items-center rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] font-medium text-zinc-400"
+                >
+                    [{num}]
+                </span>
+            );
+        }
+
+        // Standard markdown link: [label](url)
+        const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        if (linkMatch) {
+            const label = linkMatch[1].trim();
+            const rawUrl = linkMatch[2].trim();
+            const isCitation = /^\d+$/.test(label);
+            const num = isCitation ? parseInt(label, 10) : -1;
+            const fallbackUrl = isCitation ? sources[num - 1]?.url : undefined;
+            const href = rawUrl.startsWith("http")
+                ? rawUrl
+                : fallbackUrl && fallbackUrl.startsWith("http")
+                    ? fallbackUrl
+                    : null;
+
+            if (href) {
+                return (
+                    <a
+                        key={idx}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={
+                            isCitation
+                                ? "mx-0.5 inline-flex items-center rounded bg-cyan-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/30 hover:text-cyan-200 transition align-baseline"
+                                : "text-cyan-300 underline decoration-cyan-500/40 underline-offset-2 hover:text-cyan-200 transition"
+                        }
+                        title={isCitation ? sources[num - 1]?.title || href : href}
+                    >
+                        {isCitation ? `[${label}]` : label}
+                    </a>
+                );
+            }
+            return (
+                <span key={idx} className="text-zinc-400">
+                    {isCitation ? `[${label}]` : label}
+                </span>
+            );
+        }
+
         return <React.Fragment key={idx}>{part}</React.Fragment>;
     });
 }
@@ -49,7 +134,7 @@ export default function ReportView({
     return (
         <div className="rounded-2xl border border-zinc-800/90 bg-zinc-950/90 p-5 sm:p-7 shadow-xl backdrop-blur-md">
             {/* Report Content */}
-            <div className="space-y-3 text-sm sm:text-base leading-relaxed text-zinc-200">
+            <div className="space-y-3 text-sm sm:text-base leading-relaxed text-zinc-200 break-words">
                 {lines.map((rawLine, idx) => {
                     const line = rawLine.trim();
                     if (!line) return <div key={idx} className="h-1" />;
@@ -60,7 +145,7 @@ export default function ReportView({
                                 key={idx}
                                 className="pt-3 text-base sm:text-lg font-semibold text-cyan-300"
                             >
-                                {renderInlineBold(line.slice(4))}
+                                {renderInline(line.slice(4), sources)}
                             </h3>
                         );
                     }
@@ -71,7 +156,7 @@ export default function ReportView({
                                 key={idx}
                                 className="pt-4 text-lg sm:text-xl font-bold text-white border-b border-zinc-800/80 pb-1.5"
                             >
-                                {renderInlineBold(line.slice(3))}
+                                {renderInline(line.slice(3), sources)}
                             </h2>
                         );
                     }
@@ -82,7 +167,7 @@ export default function ReportView({
                                 key={idx}
                                 className="pt-2 text-xl sm:text-2xl font-bold text-white"
                             >
-                                {renderInlineBold(line.slice(2))}
+                                {renderInline(line.slice(2), sources)}
                             </h1>
                         );
                     }
@@ -92,7 +177,7 @@ export default function ReportView({
                             <div key={idx} className="flex items-start gap-2.5 pl-1">
                                 <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
                                 <p className="flex-1 text-zinc-200">
-                                    {renderInlineBold(line.slice(2))}
+                                    {renderInline(line.slice(2), sources)}
                                 </p>
                             </div>
                         );
@@ -100,7 +185,7 @@ export default function ReportView({
 
                     return (
                         <p key={idx} className="text-zinc-300">
-                            {renderInlineBold(line)}
+                            {renderInline(line, sources)}
                         </p>
                     );
                 })}
@@ -135,7 +220,9 @@ export default function ReportView({
                                                     : "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
                                                 }`}
                                         >
-                                            {isVideo ? "YouTube Video" : src.source_type || "Web Source"}
+                                            {isVideo
+                                                ? "YouTube Video"
+                                                : src.source_type || "Web Source"}
                                         </span>
                                         <span className="text-xs text-zinc-500 group-hover:text-cyan-300 transition">
                                             ↗
@@ -154,7 +241,7 @@ export default function ReportView({
                 </div>
             )}
 
-            {/* Quick Follow-Up Suggestion Chips (No duplicate input box) */}
+            {/* Quick Follow-Up Suggestion Chips */}
             {onFollowUp && (
                 <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-zinc-800/80 pt-4">
                     {FOLLOW_UP_SUGGESTIONS.map((suggestion) => (
