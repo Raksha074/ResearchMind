@@ -32,11 +32,13 @@ OPENROUTER_MODELS = [
 
 STRICT_GROUNDING = (
     " STRICT RULES: "
-    "1) Base your answer strictly on the provided Web Research Context. Do NOT invent facts, stats, dates, or URLs. "
-    "2) If the context does not contain enough verified info for a point, explicitly state: 'Not verified in sources.' "
+    " STRICT RULES: "
+    "1) Prioritize facts from the provided Web Research Context when available, and cite source numbers inline like [1], [2]. Do NOT invent URLs or fake citations. "
+    "2) If the Web Research Context is empty, irrelevant, or lacks details for a section, do NOT write 'Not verified in sources.' — instead, briefly note '(based on general knowledge)' and give a clear, accurate factual answer. "
     "3) Zero fluff: no filler intros ('Sure, here is...'), no generic advice, no preachy closings. Start directly with the first ## heading. "
-    "4) Cite source numbers inline like [1], [2] next to key facts. Finish every sentence completely."
+    "4) Finish every sentence completely."
 )
+
 
 _GREETINGS = {
     "hi", "hii", "hello", "hey", "heyy", "namaste",
